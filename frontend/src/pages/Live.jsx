@@ -7,7 +7,7 @@ import AlertBanner from '../components/AlertBanner.jsx';
 import DemoBadge from '../components/DemoBadge.jsx';
 import Icon from '../components/Icon.jsx';
 import { useSensors } from '../lib/sensorSource.jsx';
-import { SENSORS, STATE_UI, formatValue, smoothPath } from '../lib/environment.js';
+import { SENSORS, STATE_UI, formatValue, smoothPath, bandOf, thresholdText } from '../lib/environment.js';
 import { STATE_EXPRESSION } from '../assets/assetMap.js';
 
 const SAT = {
@@ -22,13 +22,14 @@ const SAT = {
 };
 const LEVEL_RING = { warning: 'ring-4 ring-orange-ink/40', critical: 'ring-4 ring-coral animate-pulse' };
 
-function WaveChart({ sensorKey, values, limit, W, H, padY, gradId, strokeW, dotR, className }) {
+function WaveChart({ sensorKey, values, limit, limit2, W, H, padY, gradId, strokeW, dotR, className }) {
   const m = SENSORS[sensorKey].chart;
   const toY = (v) => Math.max(padY, Math.min(H - padY, H - padY - ((v - m.min) / (m.max - m.min)) * (H - padY * 2)));
   const pts = values.map((v, i) => [Math.round((i / (values.length - 1)) * (W - 24) + 12), Math.round(toY(v))]);
   const d = smoothPath(pts);
   const last = pts[pts.length - 1];
   const ly = Math.round(toY(limit));
+  const ly2 = limit2 != null ? Math.round(toY(limit2)) : null;
   return (
     <svg viewBox={`0 0 ${W} ${H + 15}`} className={`w-full overflow-visible ${className}`} role="img" aria-label={`${SENSORS[sensorKey].stream} — last ${values.length} samples`}>
       <defs>
@@ -38,6 +39,7 @@ function WaveChart({ sensorKey, values, limit, W, H, padY, gradId, strokeW, dotR
         </linearGradient>
       </defs>
       <line x1="0" y1={ly} x2={W} y2={ly} stroke="#941736" strokeWidth="1.5" strokeDasharray="5 5" opacity="0.55" />
+      {ly2 != null && <line x1="0" y1={ly2} x2={W} y2={ly2} stroke="#941736" strokeWidth="1.5" strokeDasharray="5 5" opacity="0.55" />}
       <path d={`${d} L ${last[0]} ${H} L ${pts[0][0]} ${H} Z`} fill={`url(#${gradId})`} />
       <path d={d} fill="none" stroke={m.color} strokeWidth={strokeW} strokeLinecap="round" strokeLinejoin="round" />
       <circle cx={last[0]} cy={last[1]} r={dotR} fill={m.color} stroke="#FFFFFF" strokeWidth="2.5" />
@@ -133,12 +135,12 @@ function LiveDesktop({ active, setActive, env, readings, series, cfg, sample, bl
             <div className="flex items-center justify-between">
               <div>
                 <span className="font-display text-2xl text-ink block leading-tight">{m.stream}</span>
-                <span className="text-xs font-bold text-muted">Threshold {m.dir}: <span className="font-mono text-electric">{formatValue(active, cfg[m.limitKey])}</span></span>
+                <span className="text-xs font-bold text-muted">Threshold {thresholdText(active, cfg).label}: <span className="font-mono text-electric">{thresholdText(active, cfg).value}</span></span>
               </div>
               <span className={`rounded-full px-4 py-1.5 font-display text-xl font-bold tabular-nums ${m.chipCls}`}>{formatValue(active, readings?.[active])}</span>
             </div>
             {hasData ? (
-              <WaveChart sensorKey={active} values={series[active]} limit={cfg[m.limitKey]} W={480} H={165} padY={16} gradId="liveWaveGrad" strokeW={3.5} dotR={6.5} className="h-44" />
+              <WaveChart sensorKey={active} values={series[active]} limit={bandOf(active, cfg)?.hi ?? cfg[m.limitKey]} limit2={bandOf(active, cfg)?.lo} W={480} H={165} padY={16} gradId="liveWaveGrad" strokeW={3.5} dotR={6.5} className="h-44" />
             ) : (
               <div className="h-44 rounded-3xl bg-canvas flex items-center justify-center text-sm font-bold text-muted">
                 {env.state === 'offline' ? 'Stream paused — device offline' : 'Waiting for the first sample…'}
@@ -199,12 +201,12 @@ function LiveMobile({ active, setActive, env, readings, series, cfg, sample }) {
           <div className="flex items-center justify-between">
             <div>
               <span className="font-display text-base text-ink block leading-tight">{m.stream}</span>
-              <span className="text-[11px] font-bold text-muted">Threshold {m.dir}: <span className="font-mono text-electric">{formatValue(active, cfg[m.limitKey])}</span></span>
+              <span className="text-[11px] font-bold text-muted">Threshold {thresholdText(active, cfg).label}: <span className="font-mono text-electric">{thresholdText(active, cfg).value}</span></span>
             </div>
             <span className={`rounded-full px-3 py-1 font-display text-sm font-bold tabular-nums ${m.chipCls}`}>{formatValue(active, readings?.[active])}</span>
           </div>
           {readings && series[active].every(Number.isFinite) ? (
-            <WaveChart sensorKey={active} values={series[active]} limit={cfg[m.limitKey]} W={340} H={100} padY={12} gradId="mLiveGrad" strokeW={3} dotR={5} className="h-24" />
+            <WaveChart sensorKey={active} values={series[active]} limit={bandOf(active, cfg)?.hi ?? cfg[m.limitKey]} limit2={bandOf(active, cfg)?.lo} W={340} H={100} padY={12} gradId="mLiveGrad" strokeW={3} dotR={5} className="h-24" />
           ) : (
             <div className="h-24 rounded-2xl bg-canvas flex items-center justify-center text-xs font-bold text-muted">
               {env.state === 'offline' ? 'Stream paused — device offline' : 'Waiting for the first sample…'}

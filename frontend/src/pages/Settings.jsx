@@ -5,7 +5,8 @@ import DemoBadge from '../components/DemoBadge.jsx';
 import DataModeToggle from '../components/DataModeToggle.jsx';
 import ConnectionPanel from '../components/ConnectionPanel.jsx';
 import { DEVICE_ID } from '../lib/mqttConfig.js';
-import { settingsStore, useSettings, resetSettings } from '../lib/settingsStore.js';
+import { settingsStore, useSettings, resetSettings, applyRecommended } from '../lib/settingsStore.js';
+import { isRecommended } from '../lib/environment.js';
 import { useSensors } from '../lib/sensorSource.jsx';
 
 const SLIDERS = [
@@ -18,6 +19,36 @@ const SLIDERS = [
   { key: 'maxNoise', sensor: 'sound', label: 'Max Noise Level', hw: 'MAX4466 · Acoustic', min: 45, max: 75, step: 1, fmt: (v) => `${v} dBA`,
     card: 'bg-coral-soft', ink: 'text-coral-ink', shape: 'rounded-full', mshape: 'rounded-full' },
 ];
+
+// Two-sided range fields for temperature and light. Blank = off (temperature: max-only, light: min-only) / default margin.
+const RANGE_FIELDS = {
+  temp: { rec: 'Recommended: Normal 24.5–26.5 °C · Warning 22–24.5 and 26.5–29 · Critical ≤ 22 or > 29',
+    fields: [{ key: 'minTemp', label: 'Normal from (°C)', step: 0.5 }, { key: 'critMinTemp', label: 'Critical at or below', step: 0.5 }, { key: 'critMaxTemp', label: 'Critical above', step: 0.5 }] },
+  light: { rec: 'Recommended: Normal 300–750 lx · Warning 190–300 and 750–2000 · Critical < 190 or > 2000',
+    fields: [{ key: 'maxLux', label: 'Normal up to (lx)', step: 10 }, { key: 'critMinLux', label: 'Critical below', step: 10 }, { key: 'critMaxLux', label: 'Critical above', step: 10 }] },
+};
+
+function RangeFields({ sensor, cfg, update, idp }) {
+  const r = RANGE_FIELDS[sensor];
+  if (!r) return null;
+  return (
+    <div className="flex flex-col gap-2 pt-1">
+      <p className="text-[11px] font-bold text-ink/80 leading-snug">{r.rec}</p>
+      <div className="grid grid-cols-3 gap-2">
+        {r.fields.map((f) => (
+          <label key={f.key} htmlFor={`${idp}-${f.key}`} className="flex flex-col gap-0.5 text-[10px] font-extrabold text-ink/70">
+            {f.label}
+            <input id={`${idp}-${f.key}`} type="number" step={f.step} inputMode="decimal" placeholder="off" value={cfg[f.key] ?? ''}
+              onChange={(e) => update(f.key, e.target.value === '' ? null : Number(e.target.value))}
+              className="w-full rounded-lg border-2 border-white bg-white/80 px-2 py-1 text-xs font-mono font-bold text-ink tabular-nums" />
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const RESET_NOTE = 'Reset Defaults returns to the original single limits (max 26.5 °C, min 300 lx, max 60 %, max 58 dBA). “Apply recommended” sets two-sided ranges for temperature and light only.';
 
 const TOGGLES = [
   { key: 'ledPulse', label: 'RGB LED Alert Pulse', hint: 'Blink amber when comfort drifts', mobile: 'RGB LED Alert Pulse' },
@@ -39,14 +70,15 @@ export default function Settings() {
   const [saved, flash] = useSavedToast();
   // Memory-only: edits take effect immediately in frontend alert evaluation and reset on page refresh.
   const update = (key, value) => { settingsStore.set({ [key]: value }); flash(); };
-  const reset = () => { resetSettings(); flash(); };
+  const reset = () => { resetSettings(); flash('Original defaults restored ✓', 1800); };
+  const recommend = () => { applyRecommended(); flash('Recommended applied ✓', 1800); };
   const live = mode === 'real';
   const online = live
     ? source.phase === 'connected' && source.deviceStatus === 'online' && connection === 'online'
     : connection === 'online';
   const device = live ? source.device : null;
   const lastAt = live ? source.lastAt : null;
-  const props = { cfg, update, reset, saved, online, device, lastAt, mode };
+  const props = { cfg, update, reset, recommend, saved, online, device, lastAt, mode };
   return (
     <>
       <div className="hidden xl:block"><SettingsDesktop {...props} /></div>
@@ -55,7 +87,7 @@ export default function Settings() {
   );
 }
 
-function SettingsDesktop({ cfg, update, reset, saved, online, device, lastAt, mode }) {
+function SettingsDesktop({ cfg, update, reset, recommend, saved, online, device, lastAt, mode }) {
   return (
     <main className="min-w-0 px-10 py-7 max-w-[1160px] mx-auto min-h-screen flex flex-col gap-7">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -65,8 +97,10 @@ function SettingsDesktop({ cfg, update, reset, saved, online, device, lastAt, mo
         </div>
         <div className="flex items-center gap-2.5">
           <span aria-live="polite" className="rounded-full bg-mint-soft text-mint-ink px-3.5 py-1.5 font-mono text-xs font-bold">{saved ?? 'Synced with Live Orbit'}</span>
+          <button type="button" onClick={recommend} className="rounded-full bg-electric text-white border-2 border-electric px-4 py-1.5 text-xs font-bold hover:opacity-90 transition-opacity">{isRecommended(cfg) ? 'Recommended ✓' : 'Apply recommended'}</button>
           <button type="button" onClick={reset} className="rounded-full bg-white border-2 border-lilac text-electric px-4 py-1.5 text-xs font-bold hover:bg-lilac-soft transition-colors">Reset Defaults</button>
         </div>
+        <p className="basis-full text-xs text-muted font-semibold -mt-2">{RESET_NOTE}</p>
       </header>
       <section className="rounded-[34px] bg-electric text-white p-5 flex items-center justify-between gap-4 shadow-[0_14px_30px_rgba(108,60,233,0.22)]">
         <div className="flex items-center gap-4">
@@ -91,6 +125,7 @@ function SettingsDesktop({ cfg, update, reset, saved, online, device, lastAt, mo
               </div>
               <input id={`rng-${s.key}`} type="range" min={s.min} max={s.max} step={s.step} value={cfg[s.key]}
                 onChange={(e) => update(s.key, Number(e.target.value))} className="w-full h-6 cursor-pointer" />
+              <RangeFields sensor={s.sensor} cfg={cfg} update={update} idp="rf" />
             </div>
           ))}
         </section>
@@ -135,7 +170,7 @@ function SettingsDesktop({ cfg, update, reset, saved, online, device, lastAt, mo
   );
 }
 
-function SettingsMobile({ cfg, update, reset, saved, online }) {
+function SettingsMobile({ cfg, update, reset, recommend, saved, online }) {
   return (
     <div className="max-w-md mx-auto flex flex-col pb-24">
       <header className="px-5 pt-4 pb-2 flex items-center justify-between gap-2">
@@ -168,8 +203,13 @@ function SettingsMobile({ cfg, update, reset, saved, online }) {
               </div>
               <input id={`mrng-${s.key}`} type="range" min={s.min} max={s.max} step={s.step} value={cfg[s.key]}
                 onChange={(e) => update(s.key, Number(e.target.value))} className="w-full h-6 cursor-pointer" />
+              <RangeFields sensor={s.sensor} cfg={cfg} update={update} idp="mrf" />
             </div>
           ))}
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={recommend} className="rounded-full bg-electric text-white px-3.5 py-1.5 text-[11px] font-bold">{isRecommended(cfg) ? 'Recommended ✓' : 'Apply recommended'}</button>
+          </div>
+          <p className="text-[11px] text-muted font-semibold">{RESET_NOTE}</p>
         </section>
         <section id="connection-m" className="rounded-[28px] bg-white border-2 border-lilac p-4">
           <ConnectionPanel compact />

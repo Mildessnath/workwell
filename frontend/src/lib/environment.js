@@ -10,20 +10,40 @@
  * Priority: offline > nodata > critical > warning > change > relax > normal.
  */
 
-export const DEFAULT_THRESHOLDS = Object.freeze({ maxTemp: 26.5, maxHum: 60, minLux: 300, maxNoise: 58 });
+/**
+ * Original defaults: one limit per sensor. The two-sided fields are null, so temperature is
+ * "max only" and light is "min only" (with near/dim hints) exactly as before.
+ */
+export const DEFAULT_THRESHOLDS = Object.freeze({
+  maxTemp: 26.5, maxHum: 60, minLux: 300, maxNoise: 58,
+  minTemp: null, critMinTemp: null, critMaxTemp: null,
+  maxLux: null, critMinLux: null, critMaxLux: null,
+});
+
+/**
+ * Recommended two-sided bands (applied only by the "Apply recommended" button).
+ *   Temperature °C: Normal 24.5–26.5 · Warning >22..<24.5 and >26.5..<=29 · Critical <=22 and >29
+ *   Light lux:      Normal 300–750   · Warning >=190..<300 and >750..<=2000 · Critical <190 and >2000
+ * Humidity and noise have no recommendation yet and are not part of this object.
+ */
+export const RECOMMENDED_THRESHOLDS = Object.freeze({
+  minTemp: 24.5, maxTemp: 26.5, critMinTemp: 22, critMaxTemp: 29,
+  minLux: 300, maxLux: 750, critMinLux: 190, critMaxLux: 2000,
+});
+export const isRecommended = (cfg) => Object.keys(RECOMMENDED_THRESHOLDS).every((k) => cfg[k] === RECOMMENDED_THRESHOLDS[k]);
 
 export const SENSOR_ORDER = ['temp', 'light', 'hum', 'sound'];
 
 export const SENSORS = Object.freeze({
   temp: {
     key: 'temp', label: 'Temperature', short: 'Temp', unit: '°C', decimals: 1,
-    hw: 'DHT22 · GPIO4', limitKey: 'maxTemp', dir: 'max', near: 1.0, critical: 1.5, scale: 4,
+    hw: 'DHT22 · GPIO4', limitKey: 'maxTemp', lowKey: 'minTemp', highKey: 'maxTemp', critLowKey: 'critMinTemp', critHighKey: 'critMaxTemp', critLowInclusive: true, dir: 'max', near: 1.0, critical: 1.5, scale: 4,
     chart: { min: 18, max: 32, color: '#D97706' },
     chipCls: 'bg-butter text-butter-ink', focus: 'Temperature Focus', stream: 'Temperature Stream',
   },
   light: {
     key: 'light', label: 'Ambient Light', short: 'Light', unit: ' lx', decimals: 0,
-    hw: 'BH1750 · I2C', limitKey: 'minLux', dir: 'min', dimBand: 60, critical: 100, scale: 150,
+    hw: 'BH1750 · I2C', limitKey: 'minLux', lowKey: 'minLux', highKey: 'maxLux', critLowKey: 'critMinLux', critHighKey: 'critMaxLux', critLowInclusive: false, dir: 'min', dimBand: 60, critical: 100, scale: 150,
     chart: { min: 100, max: 650, color: '#0284C7' },
     chipCls: 'bg-sky text-sky-ink', focus: 'Daylight Focus', stream: 'Ambient Light Stream',
   },
@@ -47,16 +67,46 @@ export function formatValue(key, v) {
   return (m.decimals ? Number(v).toFixed(m.decimals) : Math.round(v)) + m.unit;
 }
 
+/** Lower/upper bounds for temperature and light; null for the one-sided sensors. */
+export function bandOf(key, cfg) {
+  const m = SENSORS[key];
+  if (!m.lowKey) return null;
+  const lo = cfg[m.lowKey], hi = cfg[m.highKey];
+  return lo != null && hi != null ? { lo, hi } : null;
+}
+
+/** { label, value } for "Threshold <label>: <value>" captions. */
+export function thresholdText(key, cfg) {
+  const b = bandOf(key, cfg);
+  if (b) return { label: 'range', value: `${formatValue(key, b.lo)} – ${formatValue(key, b.hi)}` };
+  const m = SENSORS[key];
+  return { label: m.dir, value: formatValue(key, cfg[m.limitKey]) };
+}
+
 export function formatLimit(key, cfg) {
   const m = SENSORS[key];
+  const b = bandOf(key, cfg);
+  if (b) return `Normal ${formatValue(key, b.lo)} – ${formatValue(key, b.hi)}`;
   const v = cfg[m.limitKey];
   return `${m.dir === 'max' ? 'Max' : 'Min'} ${formatValue(key, v)}`;
+}
+
+/** Effective critical cut-offs for a two-sided sensor (blank critical fields fall back to the default margin). */
+function critCuts(m, b, cfg) {
+  return { low: cfg[m.critLowKey] ?? b.lo - m.critical, high: cfg[m.critHighKey] ?? b.hi + m.critical };
 }
 
 export function evaluateSensor(key, v, cfg) {
   const m = SENSORS[key];
   const limit = cfg[m.limitKey];
   if (v == null) return 'none';
+  const band = bandOf(key, cfg);
+  if (band) {
+    const c = critCuts(m, band, cfg);
+    if (v < band.lo) return (m.critLowInclusive ? v <= c.low : v < c.low) ? 'critical' : 'warning';
+    if (v > band.hi) return v > c.high ? 'critical' : 'warning';
+    return 'ok';
+  }
   if (m.dir === 'max') {
     const over = v - limit;
     if (over >= m.critical) return 'critical';
@@ -90,14 +140,29 @@ export function classify({ connection, readings }, cfg) {
   const alerts = SENSOR_ORDER
     .filter((k) => levels[k] === 'warning' || levels[k] === 'critical')
     .sort((a, b) => LEVEL_RANK[levels[b]] - LEVEL_RANK[levels[a]])
-    .map((k) => ({ key: k, level: levels[k], text: alertText(k, readings[k], cfg) }));
+    .map((k) => ({ key: k, level: levels[k], text: alertText(k, readings[k], cfg, levels[k]) }));
   return { state: LEVEL_TO_STATE[levels[worstKey]] ?? 'normal', levels, worstKey, alerts };
 }
 
-function alertText(k, v, cfg) {
+/**
+ * Which side was violated and which limit to quote. Two-sided: the critical cut-off for
+ * critical, the edge of the normal band for warning. One-sided: the single limit.
+ */
+export function violation(k, v, cfg, level) {
   const m = SENSORS[k];
-  const lim = formatValue(k, cfg[m.limitKey]);
-  return m.dir === 'max'
+  const b = bandOf(k, cfg);
+  if (!b) return { side: m.dir === 'max' ? 'high' : 'low', limit: cfg[m.limitKey], band: false };
+  const c = critCuts(m, b, cfg);
+  if (v < b.lo) return { side: 'low', limit: level === 'critical' ? c.low : b.lo, band: true };
+  return { side: 'high', limit: level === 'critical' ? c.high : b.hi, band: true };
+}
+
+function alertText(k, v, cfg, level) {
+  const m = SENSORS[k];
+  const x = violation(k, v, cfg, level);
+  const lim = formatValue(k, x.limit);
+  if (x.band) return `${m.label} ${formatValue(k, v)} is ${x.side === 'low' ? 'below' : 'above'} ${lim}`;
+  return x.side === 'high'
     ? `${m.label} ${formatValue(k, v)} exceeded ${lim}`
     : `${m.label} ${formatValue(k, v)} dropped below ${lim}`;
 }
@@ -132,9 +197,10 @@ export function tipFor(env, readings, cfg, src = {}) {
     case 'critical':
     case 'warning': {
       const m = SENSORS[worstKey];
-      const verb = m.dir === 'max' ? 'is above' : 'is below';
+      const x = violation(worstKey, r[worstKey], cfg, state);
+      const verb = x.side === 'high' ? 'is above' : 'is below';
       const pre = state === 'critical' ? 'Critical: ' : '';
-      return `${pre}${m.short} ${formatValue(worstKey, r[worstKey])} ${verb} your ${formatValue(worstKey, cfg[m.limitKey])} limit — ${ACTIONS[worstKey]}.`;
+      return `${pre}${m.short} ${formatValue(worstKey, r[worstKey])} ${verb} your ${formatValue(worstKey, x.limit)} limit — ${ACTIONS[worstKey]}.`;
     }
     case 'change': {
       const m = SENSORS[worstKey];
@@ -176,7 +242,8 @@ export function sensorScore(k, v, cfg) {
   if (v == null || Number.isNaN(v)) return null;
   const m = SENSORS[k];
   const lim = cfg[m.limitKey];
-  const headroom = m.dir === 'max' ? (lim - v) / m.scale : (v - lim) / m.scale;
+  const b = bandOf(k, cfg);
+  const headroom = b ? Math.min(v - b.lo, b.hi - v) / m.scale : m.dir === 'max' ? (lim - v) / m.scale : (v - lim) / m.scale;
   if (headroom < 0) return Math.max(35, 78 + headroom * 40);
   return Math.min(100, 84 + headroom * 16);
 }
