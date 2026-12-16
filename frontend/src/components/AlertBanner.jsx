@@ -3,14 +3,16 @@ import { useSensors } from '../lib/sensorSource.jsx';
 
 /** Coral banner for warning/critical/offline states (hidden otherwise). */
 export default function AlertBanner({ compact = false }) {
-  const { env } = useSensors();
+  const { env, isDemo, source } = useSensors();
   let text = null;
   let tag = null;
-  if (env.state === 'offline') { text = 'ESP32 disconnected from HiveMQ Cloud MQTT broker.'; tag = 'ESP32 Offline'; }
+  if (env.state === 'offline') { text = 'ESP32 is offline — no recent data from EMQX.'; tag = 'ESP32 Offline'; }
   else if (env.state === 'critical') { text = env.alerts[0]?.text ?? 'Critical threshold exceeded.'; tag = 'RGB LED · Coral Pulse'; }
   else if (env.state === 'warning') { text = env.alerts[0]?.text ?? 'Threshold exceeded.'; tag = 'RGB LED · Amber Pulse'; }
   if (env.state === 'nodata') {
-    const msg = 'Connected — waiting for the first sensor reading.';
+    const msg = !isDemo && source.phase !== 'connected'
+      ? 'Not connected to EMQX — open Settings to connect.'
+      : 'Connected — waiting for the first sensor reading.';
     return compact ? (
       <section role="status" className="w-full rounded-full border-2 px-4 py-2 flex items-center gap-2 bg-sky-soft border-sky text-sky-ink">
         <Icon name="hourglass_top" className="text-base" />

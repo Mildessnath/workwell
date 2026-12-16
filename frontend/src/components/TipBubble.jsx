@@ -6,9 +6,9 @@ import { STATE_EXPRESSION } from '../assets/assetMap.js';
 
 /** Dynamic "Peekaboo's Note": expression and text follow the current state. */
 export default function TipBubble({ variant = 'desktop', title = 'Peekaboo’s Note' }) {
-  const { env, readings, cfg } = useSensors();
+  const { env, readings, cfg, isDemo, source } = useSensors();
   const critical = env.state === 'critical';
-  const text = tipFor(env, readings, cfg);
+  const text = tipFor(env, readings, cfg, { isDemo, phase: source.phase });
   const expr = STATE_EXPRESSION[env.state];
   const ring = critical ? 'ring-4 ring-coral ring-offset-2 ring-offset-canvas' : '';
   if (variant === 'mobile') {

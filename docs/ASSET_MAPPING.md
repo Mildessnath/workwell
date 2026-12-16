@@ -131,4 +131,4 @@ No treat illustration files exist in the supplied assets. In the Stitch design, 
 
 ## 7. Next steps
 - Supply the five missing files (M1, M2).
-- Phase 3: swap the DEMO `SensorProvider` for Supabase/MQTT data. The rest of the UI consumes `{ connection, readings, series }` and needs no changes.
+- Phase 3 (done): `SensorProvider` now switches between the DEMO source and a live EMQX MQTT source. The rest of the UI consumes `{ connection, readings, series }` unchanged. History & Analytics was removed, so its asset rows below are historical.

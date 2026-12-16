@@ -1,18 +1,14 @@
-import { createPersistedStore } from './persisted.js';
-import { isSupabaseConfigured } from './supabaseClient.js';
+import { createMemoryStore } from './memoryStore.js';
 
-const envDefault = import.meta.env.VITE_DEFAULT_DATA_MODE === 'real' ? 'real' : 'demo';
+// Memory-only: always starts in DEMO after a page refresh (REAL needs a fresh runtime connection anyway).
+export const dataModeStore = createMemoryStore({ mode: 'demo' });
 
-export const dataModeStore = createPersistedStore('workwell_data_mode_v1', { mode: envDefault });
-
-/** Effective mode: REAL only when Supabase is configured; otherwise always DEMO. */
+/** REAL is always selectable; whether it has data depends on the runtime MQTT connection. */
 export function useDataMode() {
   const { mode } = dataModeStore.useStore();
-  const effective = mode === 'real' && isSupabaseConfigured ? 'real' : 'demo';
   return {
-    mode: effective,
-    requested: mode,
-    realAvailable: isSupabaseConfigured,
+    mode: mode === 'real' ? 'real' : 'demo',
+    realAvailable: true,
     setMode: (m) => dataModeStore.set({ mode: m === 'real' ? 'real' : 'demo' }),
   };
 }

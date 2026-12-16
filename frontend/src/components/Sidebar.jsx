@@ -27,13 +27,6 @@ export default function Sidebar() {
         <span className="font-mono text-xs font-semibold text-electric">No-Decay Companion</span>
       </div>
     );
-  } else if (pathname === '/history') {
-    footer = (
-      <div className="rounded-3xl bg-mint-soft border-2 border-mint px-3.5 py-2.5 flex items-center gap-2.5">
-        <span className="w-3 h-3 rounded-full bg-mint-ink animate-pulse shrink-0" />
-        <span className="font-mono text-xs font-semibold text-mint-ink">Archive Synced</span>
-      </div>
-    );
   } else {
     footer = (
       <div className={`rounded-3xl border-2 px-3.5 py-2.5 flex items-center gap-2.5 transition-colors ${ui.ledBox}`}>

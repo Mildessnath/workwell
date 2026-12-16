@@ -121,12 +121,14 @@ const ACTIONS = {
 };
 
 /** Peekaboo's tip text — always matches the current state. */
-export function tipFor(env, readings, cfg) {
+export function tipFor(env, readings, cfg, src = {}) {
   const { state, worstKey } = env;
   const r = readings || {};
   switch (state) {
-    case 'offline': return 'ESP32 disconnected from HiveMQ Cloud — waiting for it to reconnect.';
-    case 'nodata': return 'Subscribed to the sensor topic — waiting for the first reading.';
+    case 'offline': return 'ESP32 is offline — waiting for it to reconnect to EMQX.';
+    case 'nodata':
+      if (src.isDemo === false && src.phase !== 'connected') return 'Not connected to EMQX — open Settings to connect and receive live readings.';
+      return 'Subscribed to the sensor topic — waiting for the first reading.';
     case 'critical':
     case 'warning': {
       const m = SENSORS[worstKey];

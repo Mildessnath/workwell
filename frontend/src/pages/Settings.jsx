@@ -3,7 +3,8 @@ import Peekaboo from '../components/Peekaboo.jsx';
 import SensorIcon from '../components/SensorIcon.jsx';
 import DemoBadge from '../components/DemoBadge.jsx';
 import DataModeToggle from '../components/DataModeToggle.jsx';
-import { pushThresholds } from '../lib/realSource.js';
+import ConnectionPanel from '../components/ConnectionPanel.jsx';
+import { DEVICE_ID } from '../lib/mqttConfig.js';
 import { settingsStore, useSettings, resetSettings } from '../lib/settingsStore.js';
 import { useSensors } from '../lib/sensorSource.jsx';
 
@@ -24,13 +25,6 @@ const TOGGLES = [
   { key: 'nightDim', label: 'Night Auto-Dim', hint: 'Dim hardware LED after 20:00', mobile: 'Night Mode Auto-Dim (20:00+)' },
 ];
 
-const THRESHOLD_KEYS = new Set(['maxTemp', 'minLux', 'maxHum', 'maxNoise']);
-const SYNC_TEXT = {
-  synced: 'Saved & synced to Supabase ✓',
-  'local-only': 'Saved locally · cloud sync needs owner sign-in',
-  error: 'Saved locally · Supabase sync failed',
-};
-
 function useSavedToast() {
   const [msg, setMsg] = useState(null);
   const t = useRef();
@@ -43,21 +37,16 @@ export default function Settings() {
   const cfg = useSettings();
   const { connection, mode, source } = useSensors();
   const [saved, flash] = useSavedToast();
-  const syncTimer = useRef();
-  useEffect(() => () => clearTimeout(syncTimer.current), []);
-  // REAL mode: debounce slider drags, then push thresholds so the subscriber uses them too.
-  const sync = () => {
-    if (mode !== 'real') return;
-    clearTimeout(syncTimer.current);
-    syncTimer.current = setTimeout(async () => {
-      const result = await pushThresholds(settingsStore.get());
-      flash(SYNC_TEXT[result], 3500);
-    }, 600);
-  };
-  const update = (key, value) => { settingsStore.set({ [key]: value }); flash(); if (THRESHOLD_KEYS.has(key)) sync(); };
-  const reset = () => { resetSettings(); flash(); sync(); };
-  const device = mode === 'real' ? source.device : null;
-  const props = { cfg, update, reset, saved, online: connection === 'online', device, mode };
+  // Memory-only: edits take effect immediately in frontend alert evaluation and reset on page refresh.
+  const update = (key, value) => { settingsStore.set({ [key]: value }); flash(); };
+  const reset = () => { resetSettings(); flash(); };
+  const live = mode === 'real';
+  const online = live
+    ? source.phase === 'connected' && source.deviceStatus === 'online' && connection === 'online'
+    : connection === 'online';
+  const device = live ? source.device : null;
+  const lastAt = live ? source.lastAt : null;
+  const props = { cfg, update, reset, saved, online, device, lastAt, mode };
   return (
     <>
       <div className="hidden xl:block"><SettingsDesktop {...props} /></div>
@@ -66,7 +55,7 @@ export default function Settings() {
   );
 }
 
-function SettingsDesktop({ cfg, update, reset, saved, online, device, mode }) {
+function SettingsDesktop({ cfg, update, reset, saved, online, device, lastAt, mode }) {
   return (
     <main className="min-w-0 px-10 py-7 max-w-[1160px] mx-auto min-h-screen flex flex-col gap-7">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -109,7 +98,7 @@ function SettingsDesktop({ cfg, update, reset, saved, online, device, mode }) {
           <div className="rounded-[34px] bg-white border-2 border-lilac p-6 flex flex-col gap-4 shadow-[0_14px_34px_rgba(108,60,233,0.08)]">
             <div>
               <h2 className="font-display text-xl text-ink">Alerts &amp; RGB LED</h2>
-              <p className="text-xs text-muted font-semibold mt-0.5">Saved now · applied by the ESP32 once it’s connected</p>
+              <p className="text-xs text-muted font-semibold mt-0.5">Applies to this session · resets when the page is refreshed</p>
             </div>
             {TOGGLES.map((t) => (
               <label key={t.key} className="flex items-center justify-between gap-3 cursor-pointer py-1">
@@ -118,17 +107,20 @@ function SettingsDesktop({ cfg, update, reset, saved, online, device, mode }) {
               </label>
             ))}
           </div>
+          <div id="connection" className="rounded-[34px] bg-white border-2 border-lilac p-6 shadow-[0_14px_34px_rgba(108,60,233,0.08)]">
+            <ConnectionPanel />
+          </div>
           <div className="rounded-[34px] bg-lilac-soft border-2 border-lilac p-6 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl text-ink">ESP32 Hardware</h2>
               <span className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${online ? 'bg-mint text-mint-ink' : 'bg-slate-200 text-slate-700'}`}>{online ? 'Connected' : 'Offline'}</span>
             </div>
             <div className="font-mono text-xs text-muted flex flex-col gap-1.5">
-              <div className="flex justify-between"><span>Node</span><span className="text-ink font-semibold">{mode === 'real' ? (device?.name ?? '—') : 'WorkWell-ESP32-S3'}</span></div>
+              <div className="flex justify-between"><span>Node</span><span className="text-ink font-semibold">{mode === 'real' ? DEVICE_ID : 'WorkWell-ESP32-S3'}</span></div>
               <div className="flex justify-between"><span>Firmware</span><span className="text-ink font-semibold">{mode === 'real' ? (device?.firmware ?? '—') : 'v2.4.1-orbit'}</span></div>
-              <div className="flex justify-between"><span>Sample Rate</span><span className="text-ink font-semibold">{mode === 'real' ? (device ? `${(device.sample_interval_ms / 1000).toFixed(1)}s interval` : '—') : '2.5s interval'}</span></div>
+              <div className="flex justify-between"><span>{mode === 'real' ? 'Signal' : 'Sample Rate'}</span><span className="text-ink font-semibold">{mode === 'real' ? (device?.rssi != null ? `${device.rssi} dBm` : '—') : '2.5s interval'}</span></div>
               {mode === 'real' && (
-                <div className="flex justify-between"><span>Last Seen</span><span className="text-ink font-semibold">{device?.last_seen_at ? new Date(device.last_seen_at).toLocaleString() : 'never'}</span></div>
+                <div className="flex justify-between"><span>Last Reading</span><span className="text-ink font-semibold">{lastAt ? new Date(lastAt).toLocaleTimeString([], { hour12: false }) : 'none yet'}</span></div>
               )}
             </div>
             <DemoBadge className="self-start">Demo device info</DemoBadge>
@@ -179,8 +171,11 @@ function SettingsMobile({ cfg, update, reset, saved, online }) {
             </div>
           ))}
         </section>
+        <section id="connection-m" className="rounded-[28px] bg-white border-2 border-lilac p-4">
+          <ConnectionPanel compact />
+        </section>
         <section className="rounded-[28px] bg-white border-2 border-lilac p-4 flex flex-col gap-2.5">
-          <p className="text-[11px] text-muted font-semibold">LED &amp; chime preferences are saved now and applied by the ESP32 once it’s connected.</p>
+          <p className="text-[11px] text-muted font-semibold">Preferences apply to this session and reset when the page is refreshed.</p>
           {TOGGLES.map((t) => (
             <label key={t.key} className="flex items-center justify-between cursor-pointer">
               <span className="text-xs font-bold text-ink">{t.mobile}</span>

@@ -2,12 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { settingsStore, useSettings } from './settingsStore.js';
 import { SENSOR_ORDER, classify, comfortScore } from './environment.js';
 import { useDataMode } from './dataMode.js';
-import { useRealSource } from './realSource.js';
+import { useMqttSource } from './mqttSource.js';
+import { mqttManager } from './mqttClient.js';
 
 /**
  * Single data source for every page.
  *   DEMO: simulated ESP32 stream every 2.5 s (scenario switch drives each state).
- *   REAL: Supabase (readings written by the MQTT subscriber), Realtime + polling.
+ *   REAL: EMQX Cloud over MQTT/WSS, held in React memory only (no database, no stored history).
  * Both produce the same shape: { connection, readings, series } -> classify() -> env.
  */
 export const SCENARIOS = [
@@ -20,6 +21,7 @@ export const SCENARIOS = [
   { key: 'nodata', label: 'No Data' },
 ];
 
+const noop = () => {};
 const SAMPLE_MS = 2500;
 const HISTORY_LEN = 8;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -84,8 +86,20 @@ export function SensorProvider({ children }) {
   const cfg = useSettings();
   const { mode, setMode, realAvailable } = useDataMode();
   const demo = useDemoSource(mode === 'demo');
-  const real = useRealSource(mode === 'real');
+  const real = useMqttSource(mode === 'real');
   const [ledPing, setLedPing] = useState(0);
+
+  // Close the MQTT connection when the provider unmounts (deferred so StrictMode's fake unmount is a no-op),
+  // and when the page is hidden/closed.
+  useEffect(() => {
+    mqttManager.cancelRelease();
+    const onHide = () => mqttManager.disconnect();
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+      mqttManager.releaseOnUnmount();
+    };
+  }, []);
 
   const value = useMemo(() => {
     const isDemo = mode === 'demo';
@@ -96,15 +110,18 @@ export function SensorProvider({ children }) {
       mode, setMode, realAvailable,
       scenario: demo.scenario,
       setScenario: demo.setScenario,
-      sample: isDemo ? demo.sample : real.refresh,
+      sample: isDemo ? demo.sample : noop, // nothing to pull: MQTT readings are pushed by the device
       connection: src.connection,
       readings: src.readings,
       series: src.series,
       env, cfg,
       score: comfortScore(src.readings, cfg),
       source: isDemo
-        ? { label: 'Demo · Simulated', error: null, device: null, lastAt: null, loaded: true }
-        : { label: 'Live · Supabase', error: real.error, device: real.device, lastAt: real.lastAt, loaded: real.loaded },
+        ? { label: 'Demo · Simulated', phase: 'demo', error: null, notice: null, device: null, deviceStatus: null, lastAt: null, clientId: null }
+        : {
+          label: 'Live · EMQX', phase: real.phase, error: real.error, notice: real.notice,
+          device: real.device, deviceStatus: real.deviceStatus, lastAt: real.lastAt, clientId: real.clientId,
+        },
       ledPing, blinkLed: () => setLedPing((n) => n + 1),
     };
   }, [mode, setMode, realAvailable, demo, real, cfg, ledPing]);

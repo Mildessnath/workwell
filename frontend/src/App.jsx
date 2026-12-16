@@ -6,10 +6,9 @@ import { SensorProvider } from './lib/sensorSource.jsx';
 import Home from './pages/Home.jsx';
 import Live from './pages/Live.jsx';
 import Playtime from './pages/Playtime.jsx';
-import History from './pages/History.jsx';
 import Settings from './pages/Settings.jsx';
 
-const TITLES = { '/': 'Home Orbit', '/live': 'Live Stream', '/playtime': 'Peekaboo Playtime', '/history': 'History', '/settings': 'Settings' };
+const TITLES = { '/': 'Home Orbit', '/live': 'Live Stream', '/playtime': 'Peekaboo Playtime', '/settings': 'Settings' };
 
 function TitleSync() {
   const { pathname } = useLocation();
@@ -33,7 +32,6 @@ export default function App() {
               <Route path="/" element={<Home />} />
               <Route path="/live" element={<Live />} />
               <Route path="/playtime" element={<Playtime />} />
-              <Route path="/history" element={<History />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

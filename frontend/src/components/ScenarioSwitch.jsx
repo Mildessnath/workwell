@@ -1,18 +1,35 @@
+import { Link } from 'react-router-dom';
 import { SCENARIOS, useSensors } from '../lib/sensorSource.jsx';
+
+const PHASE_TEXT = {
+  disconnected: 'Not connected · Connect in Settings',
+  connecting: 'Connecting to EMQX…',
+  reconnecting: 'Reconnecting to EMQX…',
+  error: 'EMQX connection failed',
+};
 
 function LiveChip({ compact }) {
   const { source } = useSensors();
   const time = source.lastAt ? new Date(source.lastAt).toLocaleTimeString([], { hour12: false }) : null;
-  const text = source.error
-    ? `Supabase: ${source.error}`
-    : !source.loaded ? 'Connecting to Supabase…'
-      : time ? `Live · last reading ${time}` : 'Live · waiting for first reading';
-  const tone = source.error ? 'bg-coral-soft text-coral-ink border-coral' : 'bg-mint-soft text-mint-ink border-mint';
+  const connected = source.phase === 'connected';
+  const bad = source.phase === 'error' || (!connected && !!source.error);
+  const text = connected
+    ? (time ? `Live · EMQX · last reading ${time}` : 'Live · EMQX · waiting for first reading')
+    : (source.phase === 'error' && source.error) ? `EMQX: ${source.error}` : (PHASE_TEXT[source.phase] ?? PHASE_TEXT.disconnected);
+  const tone = bad ? 'bg-coral-soft text-coral-ink border-coral'
+    : connected ? 'bg-mint-soft text-mint-ink border-mint' : 'bg-slate-100 text-slate-700 border-slate-300';
+  const cls = `inline-flex items-center gap-2 rounded-full border-2 font-mono font-bold max-w-full truncate ${tone} ${compact ? 'px-3 py-1 text-[10px]' : 'px-4 py-2 text-xs'}`;
+  const dot = <span className={`w-2 h-2 rounded-full shrink-0 ${bad ? 'bg-coral-ink' : connected ? 'bg-mint-ink animate-pulse' : 'bg-slate-400'}`} />;
+  if (!connected) {
+    return (
+      <Link to="/settings" role="status" title={`${text} — open Settings`} className={cls}>
+        {dot}<span className="truncate">{text}</span>
+      </Link>
+    );
+  }
   return (
-    <span role="status" title={text}
-      className={`inline-flex items-center gap-2 rounded-full border-2 font-mono font-bold max-w-full truncate ${tone} ${compact ? 'px-3 py-1 text-[10px]' : 'px-4 py-2 text-xs'}`}>
-      <span className={`w-2 h-2 rounded-full shrink-0 ${source.error ? 'bg-coral-ink' : 'bg-mint-ink animate-pulse'}`} />
-      <span className="truncate">{text}</span>
+    <span role="status" title={text} className={cls}>
+      {dot}<span className="truncate">{text}</span>
     </span>
   );
 }

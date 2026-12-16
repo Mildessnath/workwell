@@ -1,10 +1,11 @@
 # WorkWell Frontend (Radial Orbit)
 
-Vite + React + Tailwind implementation of the five approved Stitch screens.
+Vite + React + Tailwind implementation of the approved Stitch screens (Home, Live, Playtime, Settings).
 
 ```bash
 npm install
 npm run dev      # http://127.0.0.1:5173
+npm test         # unit tests (payload validation, alert logic, MQTT client)
 npm run build    # production build in dist/
 ```
 
@@ -13,20 +14,18 @@ npm run build    # production build in dist/
 | `/` | Home Orbit (Bold Universe) |
 | `/live` | Live Stream |
 | `/playtime` | Peekaboo Playtime |
-| `/history` | History / Comfort Story |
 | `/settings` | Orbit Tuning & Device |
 
 Desktop layout at ≥1280px (`xl`), with sidebar. Below that, the mobile layout with bottom nav.
 
 ## Data: DEMO and REAL
-One data service (`src/lib/sensorSource.jsx`) feeds all five pages. Switch modes in the sidebar or in Settings.
+One data service (`src/lib/sensorSource.jsx`) feeds every page. Switch modes in the sidebar or in Settings.
 
 - **DEMO** (default): simulated stream, labeled DEMO. The scenario switch drives every state.
-- **REAL**: Supabase readings written by the MQTT subscriber (Realtime plus 10 s polling); History uses the `reading_buckets` RPC.
-  Needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local` (see `.env.example`). Disabled until both are set.
-  The anon key only. Never the service-role key.
+- **REAL**: live readings from EMQX Cloud over MQTT/WSS (`src/lib/mqttClient.js`), held in React state only. There is no database and no history.
+  Open Settings → EMQX Connection and enter the web username and password; they are kept in memory and never stored.
 
-Thresholds, toggles and Peekaboo progress persist in `localStorage`. Setup: `../docs/BACKEND_SETUP.md`.
+Thresholds and toggles are memory-only and reset on refresh. Peekaboo progress persists in `localStorage`. Setup: `../docs/EMQX_SETUP.md`.
 
 ## Assets
 Single source of truth: `src/assets/assetMap.js`. See `../docs/ASSET_MAPPING.md`.

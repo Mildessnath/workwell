@@ -1,4 +1,4 @@
-import { createPersistedStore } from './persisted.js';
+import { createMemoryStore } from './memoryStore.js';
 import { DEFAULT_THRESHOLDS } from './environment.js';
 
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   nightDim: true,
 });
 
-// Same storage key the Stitch prototypes used.
-export const settingsStore = createPersistedStore('workwell_settings_v1', DEFAULT_SETTINGS);
+// Memory-only: changes apply immediately to frontend alert evaluation and reset to defaults on page refresh.
+export const settingsStore = createMemoryStore(DEFAULT_SETTINGS);
 export const useSettings = settingsStore.useStore;
 export const resetSettings = () => settingsStore.set({ ...DEFAULT_SETTINGS });

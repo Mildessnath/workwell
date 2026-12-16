@@ -3,7 +3,7 @@
 Date: 2026-11-27 · Scope: all five pages, DEMO mode. Backend wiring was not touched in this pass.
 
 ## 1. What was reviewed
-- **Pages:** Home Orbit, Live Stream, History, Peekaboo Playtime, Settings.
+- **Pages:** Home Orbit, Live Stream, Peekaboo Playtime, Settings. (History & Analytics was removed in the EMQX-only migration; findings about it below are historical.)
 - **Viewports:** 1440, 1280 (desktop layout, from 1280px up); 768 and 390 (mobile layout with bottom nav).
 - **Method:** headless Edge, driven over the Chrome DevTools Protocol, with automated checks on every page and viewport:
   - horizontal overflow and off-screen elements
@@ -55,7 +55,7 @@ Unchanged by design: Peekaboo expression mapping and progression rules (+10 pet,
 | Desktop sidebar + mobile bottom-nav navigation | Pass |
 | All 7 scenarios → expression / banner / tip (Normal→Happy, Shift→Curious, Calm→Sleepy, Warning→Encourage, Critical→Encourage+alert, Offline/No Data→Neutral) | Pass |
 | Threshold change (max temp 22 °C) re-evaluates Home; Reset restores 26.5 | Pass |
-| History Daily / Weekly / Monthly + node selection | Pass |
+| ~~History Daily / Weekly / Monthly + node selection~~ (page removed; historical result) | n/a |
 | Pet (+10 XP), feed (Celebrate, +15 XP), Starlight Tap (5 stars → Celebrate, +25 XP), decorations in orbit | Pass |
 | Live Sample (new reading) and Blink LED (sidebar LED pulse) | Pass |
 | Skip link visible on keyboard focus | Pass |
@@ -66,6 +66,6 @@ Unchanged by design: Peekaboo expression mapping and progression rules (+10 pet,
 - **Tablet (768px)** uses the mobile layout, centered at 448px with empty space at the sides. This is intentional (desktop layout needs 1280px), but a dedicated tablet layout could use the space better.
 - **Phones narrower than ~360px:** the 336px orbit stages are fixed-size and may clip slightly at the edges. Not tested below 390px.
 - **Blink LED** animates the on-screen LED only; driving the physical LED needs the backend command channel.
-- **Hardware toggles** (LED pulse, chime, auto-dim) are stored locally and not yet sent to the device.
-- **REAL mode** exists (from the Phase 3 scaffolding) but stays disabled until Supabase credentials are set. All readings shown are DEMO.
+- **Hardware toggles** (LED pulse, chime, auto-dim) are kept in memory only and are not sent to the device.
+- **REAL mode** reads live data from EMQX Cloud after the user connects from Settings (see EMQX_SETUP.md). It has not been verified against the live broker in this audit. DEMO readings remain labeled as such.
 - **Screen-reader testing** was structural (roles, labels, headings, focus). No full pass with NVDA or VoiceOver was done.

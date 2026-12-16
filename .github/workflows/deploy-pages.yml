@@ -31,7 +31,6 @@ jobs:
       - run: npm run build
         env:
           VITE_BASE: /workwell/
-          VITE_DEFAULT_DATA_MODE: demo
       - uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist
