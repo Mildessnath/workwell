@@ -29,7 +29,7 @@ The app uses hash routes (`/#/live`, `/#/settings`, …) so links and refresh wo
 | `/` | Home Orbit | Comfort score, 4 sensor satellites, inspector, Peekaboo's tip; simulate states |
 | `/live` | Live Stream | Live waveform vs. your threshold, Sample, Blink LED, state simulation |
 | `/playtime` | Peekaboo Playtime | Pet, feed, Starlight Tap mini-game, habitat decorations, progression |
-| `/settings` | Settings | Comfort thresholds (this session only), LED preferences, EMQX connection, data source (Demo / Real) |
+| `/settings` | Settings | Comfort thresholds (this session only), EMQX connection, data source (Demo / Real) |
 
 Desktop layout from 1280px wide; below that, the mobile layout with bottom navigation.
 

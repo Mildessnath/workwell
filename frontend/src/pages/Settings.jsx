@@ -50,12 +50,6 @@ function RangeFields({ sensor, cfg, update, idp }) {
 
 const RESET_NOTE = 'Reset Defaults returns to the original single limits (max 26.5 °C, min 300 lx, max 60 %, max 58 dBA). “Apply recommended” sets two-sided ranges for temperature and light only.';
 
-const TOGGLES = [
-  { key: 'ledPulse', label: 'RGB LED Alert Pulse', hint: 'Blink amber when comfort drifts', mobile: 'RGB LED Alert Pulse' },
-  { key: 'chime', label: 'Gentle Sound Chime', hint: 'Soft chime for prolonged alerts', mobile: 'Gentle Sound Chime' },
-  { key: 'nightDim', label: 'Night Auto-Dim', hint: 'Dim hardware LED after 20:00', mobile: 'Night Mode Auto-Dim (20:00+)' },
-];
-
 function useSavedToast() {
   const [msg, setMsg] = useState(null);
   const t = useRef();
@@ -93,7 +87,7 @@ function SettingsDesktop({ cfg, update, reset, recommend, saved, online, device,
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl text-ink tracking-tight">Orbit Tuning &amp; Device</h1>
-          <p className="text-sm text-muted font-semibold mt-0.5">Configure comfort thresholds, notifications, and your ESP32 hardware companion</p>
+          <p className="text-sm text-muted font-semibold mt-0.5">Configure comfort thresholds and your ESP32 hardware companion</p>
         </div>
         <div className="flex items-center gap-2.5">
           <span aria-live="polite" className="rounded-full bg-mint-soft text-mint-ink px-3.5 py-1.5 font-mono text-xs font-bold">{saved ?? 'Synced with Live Orbit'}</span>
@@ -130,18 +124,6 @@ function SettingsDesktop({ cfg, update, reset, recommend, saved, online, device,
           ))}
         </section>
         <section className="col-span-5 flex flex-col gap-5">
-          <div className="rounded-[34px] bg-white border-2 border-lilac p-6 flex flex-col gap-4 shadow-[0_14px_34px_rgba(108,60,233,0.08)]">
-            <div>
-              <h2 className="font-display text-xl text-ink">Alerts &amp; RGB LED</h2>
-              <p className="text-xs text-muted font-semibold mt-0.5">Applies to this session · resets when the page is refreshed</p>
-            </div>
-            {TOGGLES.map((t) => (
-              <label key={t.key} className="flex items-center justify-between gap-3 cursor-pointer py-1">
-                <div><span className="text-sm font-bold text-ink block">{t.label}</span><span className="text-xs text-muted">{t.hint}</span></div>
-                <input type="checkbox" checked={!!cfg[t.key]} onChange={(e) => update(t.key, e.target.checked)} className="rounded-full text-electric focus:ring-electric h-6 w-6 shrink-0" />
-              </label>
-            ))}
-          </div>
           <div id="connection" className="rounded-[34px] bg-white border-2 border-lilac p-6 shadow-[0_14px_34px_rgba(108,60,233,0.08)]">
             <ConnectionPanel />
           </div>
@@ -179,7 +161,7 @@ function SettingsMobile({ cfg, update, reset, recommend, saved, online }) {
             <h1 className="font-display text-xl text-ink leading-none">Orbit Tuning</h1>
             <DemoBadge />
           </div>
-          <span className="text-[11px] font-semibold text-muted">Syncs live with Peekaboo &amp; RGB LED</span>
+          <span className="text-[11px] font-semibold text-muted">Syncs live with Peekaboo</span>
         </div>
         <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold ${online ? 'bg-mint-soft border-mint text-mint-ink' : 'bg-slate-100 border-slate-300 text-slate-700'}`}>
           <span className={`w-2 h-2 rounded-full ${online ? 'bg-mint-ink animate-pulse' : 'bg-slate-400'}`} /> ESP32 {online ? 'Online' : 'Offline'}
@@ -215,13 +197,7 @@ function SettingsMobile({ cfg, update, reset, recommend, saved, online }) {
           <ConnectionPanel compact />
         </section>
         <section className="rounded-[28px] bg-white border-2 border-lilac p-4 flex flex-col gap-2.5">
-          <p className="text-[11px] text-muted font-semibold">Preferences apply to this session and reset when the page is refreshed.</p>
-          {TOGGLES.map((t) => (
-            <label key={t.key} className="flex items-center justify-between cursor-pointer">
-              <span className="text-xs font-bold text-ink">{t.mobile}</span>
-              <input type="checkbox" checked={!!cfg[t.key]} onChange={(e) => update(t.key, e.target.checked)} className="rounded-full text-electric focus:ring-electric h-6 w-6 shrink-0" />
-            </label>
-          ))}
+          <p className="text-[11px] text-muted font-semibold">Threshold changes apply to this session and reset when the page is refreshed.</p>
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs font-bold text-ink">Data source</span>
             <DataModeToggle className="w-36" />

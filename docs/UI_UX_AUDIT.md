@@ -23,7 +23,7 @@ Date: 2026-11-27 · Scope: all five pages, DEMO mode. Backend wiring was not tou
 | 3 | "No Data" had no banner, so it looked almost like a blank Normal state. Hard to tell from Offline at a glance. | Home, Live | Medium |
 | 4 | Undersized targets: the mobile Daily/Weekly/Monthly switch was 19px tall; Demo/Real toggle and mood pills 23px; slider tracks 16px; checkboxes 20px. | History, Sidebar, Playtime, Settings | Medium (a11y) |
 | 5 | Companion badge could get too long for the circle ("Celebrate · Mint Tea · Tap to Pet", "Curious · Playing · Tap to Pet"). | Playtime desktop | Low |
-| 6 | LED, chime and auto-dim toggles persist, but nothing said they only take effect on hardware, so they looked broken in DEMO. | Settings | Low (clarity) |
+| 6 | LED, chime and auto-dim toggles looked functional but never controlled the hardware (the web account is subscribe-only), so they were misleading. The card was removed. | Settings | Low (clarity) |
 | 7 | No visible keyboard focus style; no skip link. | Global | Medium (a11y) |
 | 8 | Every route had the same document title. | Global | Low |
 | 9 | Mobile Home had no `<h1>`. | Home mobile | Low (a11y) |
@@ -66,6 +66,5 @@ Unchanged by design: Peekaboo expression mapping and progression rules (+10 pet,
 - **Tablet (768px)** uses the mobile layout, centered at 448px with empty space at the sides. This is intentional (desktop layout needs 1280px), but a dedicated tablet layout could use the space better.
 - **Phones narrower than ~360px:** the 336px orbit stages are fixed-size and may clip slightly at the edges. Not tested below 390px.
 - **Blink LED** animates the on-screen LED only; driving the physical LED needs the backend command channel.
-- **Hardware toggles** (LED pulse, chime, auto-dim) are kept in memory only and are not sent to the device.
 - **REAL mode** reads live data from EMQX Cloud after the user connects from Settings (see EMQX_SETUP.md). It has not been verified against the live broker in this audit. DEMO readings remain labeled as such.
 - **Screen-reader testing** was structural (roles, labels, headings, focus). No full pass with NVDA or VoiceOver was done.

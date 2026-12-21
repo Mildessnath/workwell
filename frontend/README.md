@@ -25,7 +25,7 @@ One data service (`src/lib/sensorSource.jsx`) feeds every page. Switch modes in 
 - **REAL**: live readings from EMQX Cloud over MQTT/WSS (`src/lib/mqttClient.js`), held in React state only. There is no database and no history.
   Open Settings → EMQX Connection and enter the web username and password; they are kept in memory and never stored.
 
-Thresholds and toggles are memory-only and reset on refresh. Peekaboo progress persists in `localStorage`. Setup: `../docs/EMQX_SETUP.md`.
+Thresholds are memory-only and reset on refresh. Peekaboo progress persists in `localStorage`. Setup: `../docs/EMQX_SETUP.md`.
 
 ## Assets
 Single source of truth: `src/assets/assetMap.js`. See `../docs/ASSET_MAPPING.md`.
